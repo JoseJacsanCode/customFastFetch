@@ -3,9 +3,11 @@
 // Bazzite, MicroOS, SteamOS...) ou tradicional (Fedora Workstation, Ubuntu, Arch...).
 //
 // Detecção usada nos módulos "command":
-//   1. /run/ostree-booted existe  -> imutável (ostree / bootc)
-//   2. "/" montado como somente leitura -> imutável (MicroOS, SteamOS, etc.)
-//   3. caso contrário -> tradicional
+//   1. /run/ostree-booted existe + "rpm-ostree status --json" tem
+//      "container-image-reference"  -> bootc (imagem de container nativa)
+//   2. /run/ostree-booted existe (sem essa chave)  -> imutável (ostree clássico)
+//   3. "/" montado como somente leitura -> imutável (MicroOS, SteamOS, etc.)
+//   4. caso contrário -> tradicional
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
   "logo": {
@@ -74,11 +76,16 @@
       "keyColor": "yellow"
     },
     {
-      // Mostra o tipo do sistema: imutável ou tradicional.
+      // Mostra o tipo do sistema: bootc, ostree tradicional, imutável (read-only) ou tradicional.
+      //  - "bootc status" exige root, então não serve pra detecção aqui.
+      //  - Em vez disso, checamos "rpm-ostree status --json" (funciona sem root):
+      //    um deployment bootc traz a chave "container-image-reference" apontando
+      //    pra uma imagem de registry (ex: ghcr.io/.../kde-plasma-bootc). Um ostree
+      //    clássico (refspec "fedora:fedora/45/x86_64/silverblue") não tem essa chave.
       "type": "command",
       "key": "│ ├",
       "keyColor": "yellow",
-      "text": "if [ -e /run/ostree-booted ]; then echo 'Immutable (ostree)'; elif findmnt -no OPTIONS / 2>/dev/null | grep -qw ro; then echo 'Immutable (read-only /)'; else echo 'Mutable (traditional)'; fi"
+      "text": "if [ -e /run/ostree-booted ] && rpm-ostree status --json 2>/dev/null | grep -q '\"container-image-reference\"'; then echo 'Immutable (bootc)'; elif [ -e /run/ostree-booted ]; then echo 'Immutable (ostree)'; elif findmnt -no OPTIONS / 2>/dev/null | grep -qw ro; then echo 'Immutable (read-only /)'; else echo 'Mutable (traditional)'; fi"
     },
     {
       "type": "packages",
